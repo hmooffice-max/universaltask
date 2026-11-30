@@ -7,7 +7,8 @@ import type { LucideIcon } from 'lucide-react';
 type Module = { id:string; name:string; enabled:boolean; description:string; icon:string };
 type Field = { id:string; label:string; type:string; module:string; required:boolean };
 type AuthUser = { id:string; uid:string; loginId:string; email:string; displayName:string; status:string; role:string };
-const API_BASE = (import.meta as any).env?.VITE_API_BASE || '';
+// VITE_API_BASE can override this default in Cloudflare Pages settings.
+const API_BASE = ((import.meta as any).env?.VITE_API_BASE || 'https://universaldashboard.hmooffice26.workers.dev').replace(/\/$/, '');
 async function authRequest(path:string, body?:unknown){ const response=await fetch(`${API_BASE}/api/auth/${path}`,{method:body?'POST':'GET',credentials:'include',headers:body?{'content-type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined}); const data=await response.json().catch(()=>({error:'Unexpected server response.'})); if(!response.ok) throw new Error(data.error||'Request failed.'); return data; }
 const initialModules:Module[]=[
 {id:'attendance',name:'Attendance',enabled:true,description:'Punch in/out, leave, breaks and attendance approvals',icon:'calendar'},
