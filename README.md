@@ -1,52 +1,72 @@
-# Universal Dashboard V1 — Navy & Gold
+# Universal Task V1.1.2 — Complete Project
 
-A responsive React/Vite dashboard starter with a Cloudflare Worker + D1 API foundation.
+This is the complete source project, not a changed-files-only patch. It combines the React/Vite frontend and Cloudflare Worker API on the same `workers.dev` origin. API requests under `/api/*` are sent to the Worker; all other requests are served from the Vite `dist` folder.
 
 ## Included
-- Navy & gold animated workspace UI.
+- Navy + gold animated React dashboard.
 - Eight module navigation areas.
-- Master Admin configuration preview for modules and custom fields (currently browser-local preview data).
-- User ID + password authentication UI.
-- One-time initial Master Admin bootstrap protected by a Cloudflare secret.
-- PBKDF2-SHA-256 password hashing (210,000 iterations), random opaque session cookies, server-side session storage, logout invalidation, and login audit events.
-- Additive D1 migration for authentication; it does not delete existing users or tables.
+- User ID + password login screen.
+- One-time Master Admin bootstrap form.
+- PBKDF2-SHA-256 password hashing (210,000 iterations).
+- HttpOnly secure session cookie and server-side session storage.
+- Login rate limiting and audit log events.
+- Cloudflare D1 migrations.
+- Worker static asset serving, so `/api/*` no longer falls through to the login page.
 
-## Important deployment sequence
+## IMPORTANT BEFORE DEPLOYMENT
 
-1. Create/choose the Cloudflare D1 database and set its ID in `worker/wrangler.toml` (copy from `wrangler.toml.example`).
-2. Apply migrations in order:
-   - `npx wrangler d1 migrations apply DB --remote`
-3. Set the Worker secret:
-   - `npx wrangler secret put BOOTSTRAP_TOKEN`
-   - Enter a long, random one-time setup token. Do not put this token in source code or share it in chat.
-4. Set Worker variable `ALLOWED_ORIGIN` to `https://universaltask.hmooffice26.workers.dev` (exact origin, no trailing slash) if this Worker URL also serves the frontend. The browser uses credentialed requests. If the frontend and API are on different sites, modern browser third-party-cookie restrictions may block cookies; use a same-site custom domain/reverse proxy for production.
-5. Deploy the Worker. The frontend has a default API origin of `https://universaltask.hmooffice26.workers.dev`; override it with the Cloudflare Pages build variable `VITE_API_BASE` if your actual Worker URL is different (no trailing slash).
-6. Set the Worker variable `ALLOWED_ORIGIN` to the exact deployed frontend origin (for example `https://your-project.pages.dev`, no trailing slash). This is required for credentialed browser requests.
-7. Build and deploy the frontend with `npm install` then `npm run build`.
+1. Open `wrangler.toml`.
+2. Find `database_id = "PASTE_YOUR_EXISTING_D1_DATABASE_ID_HERE"`.
+3. Replace only that placeholder with the ID of the D1 database already attached to your existing Universal Task project. Do NOT create a new database if you want to retain existing data.
+4. Keep the existing database name/binding `DB`. Do not delete the database or drop tables.
+5. Set the Worker secret using the command below.
 
-## First login / initial Master Admin
+## Windows setup (beginner steps)
 
-- Open the deployed frontend. If the D1 `users` table is empty, the one-time Master Admin setup form appears.
-- Enter the exact `BOOTSTRAP_TOKEN`, desired User ID (minimum 4 characters), name, email, and a strong password (minimum 12 characters). The bootstrap endpoint stores the User ID, email and display name in their matching database columns.
-- The initial account is assigned the `Master Admin` role and is signed in automatically.
-- After this one-time setup, the bootstrap endpoint refuses further setup attempts. Keep the token private; rotate/remove it after setup if you do not need it again.
+Install Node.js LTS first. Extract this ZIP. Open the extracted `universaltask-main` folder, click the address bar in File Explorer, type `cmd`, and press Enter.
 
-## Login behavior
-- Sign in with User ID and password.
-- Sessions expire after 12 hours and are stored server-side; logout invalidates the session.
-- Passwords are never stored as plain text.
-- Login attempts are rate-limited per IP + User ID for a 15-minute window.
-- Inactive users cannot sign in.
-- Login/logout and bootstrap events are recorded in `audit_logs`.
+Run these commands one at a time:
 
-## API routes
-- `GET /api/health`
-- `GET /api/auth/status`
-- `POST /api/auth/bootstrap`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- `POST /api/auth/logout`
-- `GET /api/modules` (authenticated)
+```bat
+npm install
+npx wrangler login
+npx wrangler secret put BOOTSTRAP_TOKEN
+```
 
-## Current limitations
-This version adds the secure sign-in foundation and initial Master Admin bootstrap. The full user creation screen, password reset, role/permission editor, and server-backed module data workflows are subsequent implementation work. The existing dashboard configuration preview still uses browser local storage and is not yet production-synced to D1. Do not treat the current preview as a complete production HR system.
+When asked for `BOOTSTRAP_TOKEN`, enter a long random secret and keep it private. This is the one-time setup key, not the Master Admin password.
+
+Then check that `wrangler.toml` contains your existing D1 database ID and run:
+
+```bat
+npm run db:migrate:remote
+npm run deploy
+```
+
+The migration command applies the existing numbered migrations in order. It is additive; it does not reset or delete the database. If Wrangler reports a migration already applied, do not reset the database.
+
+## First Master Admin setup
+
+Open `https://universaltask.hmooffice26.workers.dev/` after deployment. If the users table is empty, the initial setup form appears. Enter:
+- Master Admin Name
+- Email Address
+- One-time Setup Token (the value saved as `BOOTSTRAP_TOKEN`)
+- User ID (at least 4 characters)
+- Password (at least 12 characters)
+
+The User ID and password are chosen by you during this setup. No default credentials are embedded in the code. After setup, the bootstrap endpoint refuses another initial account creation.
+
+## API checks
+
+Open these URLs in a browser after deployment:
+- `https://universaltask.hmooffice26.workers.dev/api/health` — must return JSON with `ok: true`.
+- `https://universaltask.hmooffice26.workers.dev/api/auth/status` — must return JSON with `ok: true` and `needsBootstrap` true/false.
+
+If either URL shows the login HTML instead of JSON, the Worker/API deployment is not active for this hostname. If it returns a JSON 500, check the D1 binding, database ID and migrations in Cloudflare Worker logs.
+
+## Security
+
+Never share the `BOOTSTRAP_TOKEN`, passwords, Cloudflare API tokens, or service credentials in chat or GitHub. Do not commit `.dev.vars`. Do not delete/reset the existing D1 database. Change the `ALLOWED_ORIGIN` value only if your frontend is hosted on a different origin.
+
+## Scope note
+
+This is a working authentication + dashboard foundation. The existing module pages and Master Admin controls are still a UI foundation/preview; full employee creation, server-persisted permissions, attendance/task workflows and reporting are not yet implemented end-to-end. Do not use it as a complete production HR system until those modules are finished and tested.

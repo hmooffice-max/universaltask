@@ -1,0 +1,33 @@
+UNIVERSAL TASK V1.1.2 — SHURU KARNE KA TARIKA
+
+YE POORA PROJECT HAI. PURANE PROJECT KI SIRF KUCH FILES REPLACE NAHI KARNI.
+
+1) ZIP ko Windows PC par extract karein.
+2) Extract hue universaltask-main folder ko open karein.
+3) wrangler.toml file ko Notepad mein open karein.
+4) database_id wali line mein apne PEHLE SE MAUJOOD D1 database ka ID paste karein.
+   Naya database na banayein. Database delete/reset na karein.
+5) Folder ke address bar mein cmd likhkar Enter dabayein.
+6) Ye commands ek-ek karke chalayein:
+
+   npm install
+   npx wrangler login
+   npx wrangler secret put BOOTSTRAP_TOKEN
+   npm run db:migrate:remote
+   npm run deploy
+
+7) BOOTSTRAP_TOKEN poochne par ek lamba secret banayein. Isko kisi ko na batayein.
+   Ye Master Admin password nahi hai.
+8) Deployment ke baad ye link kholein:
+   https://universaltask.hmooffice26.workers.dev/api/health
+   JSON mein ok:true aana chahiye.
+9) Phir ye link kholein:
+   https://universaltask.hmooffice26.workers.dev/api/auth/status
+   JSON mein needsBootstrap:true aaye to main page par Master Admin setup form aayega.
+10) Apna Master Admin Name, Email, User ID, 12+ character password aur wahi
+    BOOTSTRAP_TOKEN bhar kar Create Master Admin karein.
+
+AGAR API LINK PAR LOGIN PAGE/HTML AAYE: naya Worker config deploy nahi hua.
+AGAR JSON 500 AAYE: Cloudflare Worker logs mein D1 binding/database migration dekhein.
+
+ZAROORI: Kisi ko apna password, BOOTSTRAP_TOKEN ya Cloudflare secret mat bhejein.

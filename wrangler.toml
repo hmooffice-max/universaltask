@@ -1,0 +1,20 @@
+name = "universaltask"
+main = "worker/src/index.ts"
+compatibility_date = "2026-11-30"
+workers_dev = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "universal-dashboard"
+# IMPORTANT: Replace this placeholder with the D1 database ID already used by your project.
+database_id = "PASTE_YOUR_EXISTING_D1_DATABASE_ID_HERE"
+migrations_dir = "worker/migrations"
+
+[vars]
+# Same-origin app + API. If using a separate frontend domain, set its exact origin here.
+ALLOWED_ORIGIN = "https://universaltask.hmooffice26.workers.dev"
