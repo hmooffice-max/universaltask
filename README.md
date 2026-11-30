@@ -1,4 +1,4 @@
-# Universal Task V1.1.2 — Complete Project
+# Universal Task V1.1.4 — Complete Project
 
 This is the complete source project, not a changed-files-only patch. It combines the React/Vite frontend and Cloudflare Worker API on the same `workers.dev` origin. API requests under `/api/*` are sent to the Worker; all other requests are served from the Vite `dist` folder.
 
@@ -15,10 +15,10 @@ This is the complete source project, not a changed-files-only patch. It combines
 
 ## IMPORTANT BEFORE DEPLOYMENT
 
-1. Open `wrangler.toml`.
-2. Find `database_id = "PASTE_YOUR_EXISTING_D1_DATABASE_ID_HERE"`.
-3. Replace only that placeholder with the ID of the D1 database already attached to your existing Universal Task project. Do NOT create a new database if you want to retain existing data.
-4. Keep the existing database name/binding `DB`. Do not delete the database or drop tables.
+1. The root `wrangler.toml` already contains the supplied existing D1 Database ID: `f851013d-e06c-4b9c-bdce-dcac79dfbdb4`.
+2. Keep the existing database name/binding `DB`. Do not create a new database, delete the database or drop tables.
+3. Cloudflare build root directory must be `universaltask-main` (the folder containing this `package.json` and `wrangler.toml`).
+4. Use build command `npm run build` and deploy command `npx wrangler deploy --config ./wrangler.toml`, or run `npm run deploy` from this folder. Do not configure a second empty D1 binding named `DB` in the dashboard; manage the binding from this `wrangler.toml`.
 5. Set the Worker secret using the command below.
 
 ## Windows setup (beginner steps)
@@ -38,7 +38,6 @@ When asked for `BOOTSTRAP_TOKEN`, enter a long random secret and keep it private
 Then check that `wrangler.toml` contains your existing D1 database ID and run:
 
 ```bat
-npm run db:migrate:remote
 npm run deploy
 ```
 

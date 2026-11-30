@@ -62,7 +62,7 @@ export default { async fetch(request:Request,env:Env):Promise<Response>{
   const url=new URL(request.url);
   if(request.method==='OPTIONS') return new Response(null,{status:204,headers:headersFor(request,env)});
   try {
-    if(url.pathname==='/api/health') { await env.DB.prepare('SELECT 1 AS ok').first(); return json(request,env,{ok:true,service:'universal-task-api',version:'1.1.2'}); }
+    if(url.pathname==='/api/health') { await env.DB.prepare('SELECT 1 AS ok').first(); return json(request,env,{ok:true,service:'universal-task-api',version:'1.1.4'}); }
     if(url.pathname==='/api/auth/status'&&request.method==='GET'){
       const row=await env.DB.prepare('SELECT COUNT(*) AS total FROM users').first<{total:number}>();
       return json(request,env,{ok:true,needsBootstrap:(row?.total||0)===0});
