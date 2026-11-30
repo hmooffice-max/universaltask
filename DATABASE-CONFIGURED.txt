@@ -1,0 +1,5 @@
+Existing D1 database configured.
+Database name: universal-dashboard
+Database ID: f851013d-e06c-4b9c-bdce-dcac79dfbdb4
+Binding: DB
+Do not create a new database or delete/reset this database.

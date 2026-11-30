@@ -4,17 +4,20 @@ YE POORA PROJECT HAI. PURANE PROJECT KI SIRF KUCH FILES REPLACE NAHI KARNI.
 
 1) ZIP ko Windows PC par extract karein.
 2) Extract hue universaltask-main folder ko open karein.
-3) wrangler.toml file ko Notepad mein open karein.
-4) database_id wali line mein apne PEHLE SE MAUJOOD D1 database ka ID paste karein.
+3) Is ZIP mein wrangler.toml ke andar aapki di hui existing D1 Database ID pehle se set hai.
+   Database ID: f851013d-e06c-4b9c-bdce-dcac79dfbdb4
    Naya database na banayein. Database delete/reset na karein.
-5) Folder ke address bar mein cmd likhkar Enter dabayein.
-6) Ye commands ek-ek karke chalayein:
+4) Folder ke address bar mein cmd likhkar Enter dabayein.
+5) Ye commands ek-ek karke chalayein:
 
    npm install
    npx wrangler login
    npx wrangler secret put BOOTSTRAP_TOKEN
-   npm run db:migrate:remote
    npm run deploy
+
+   IMPORTANT: Pehle sirf deploy karein. Existing D1 schema/migration history verify kiye bina
+   db:migrate:remote command na chalayein. Agar API health JSON mein D1/schema error aaye,
+   migration lagane se pehle Worker logs aur existing tables check karenge.
 
 7) BOOTSTRAP_TOKEN poochne par ek lamba secret banayein. Isko kisi ko na batayein.
    Ye Master Admin password nahi hai.

@@ -12,7 +12,7 @@ run_worker_first = ["/api/*"]
 binding = "DB"
 database_name = "universal-dashboard"
 # IMPORTANT: Replace this placeholder with the D1 database ID already used by your project.
-database_id = "PASTE_YOUR_EXISTING_D1_DATABASE_ID_HERE"
+database_id = "f851013d-e06c-4b9c-bdce-dcac79dfbdb4"
 migrations_dir = "worker/migrations"
 
 [vars]
