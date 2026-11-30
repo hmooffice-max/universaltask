@@ -74,7 +74,7 @@ export default { async fetch(request:Request,env:Env):Promise<Response>{
       const loginId=body.loginId?.trim(); const displayName=body.displayName?.trim(); const email=body.email?.trim().toLowerCase(); const password=body.password||'';
       if(!loginId||loginId.length<4||!displayName||!email||!/^\S+@\S+\.\S+$/.test(email)||password.length<12) return json(request,env,{error:'Enter a User ID (at least 4 characters), name, valid email and password (at least 12 characters).'},400);
       const id=crypto.randomUUID(); const hash=await passwordHash(password);
-      await env.DB.prepare(`INSERT INTO users(id,uid,login_id,email,display_name,status,password_hash,role_id) VALUES(?,?,?,?,?,'active',?,'role-master-admin')`).bind(id,loginId,email,displayName,email,hash).run();
+      await env.DB.prepare(`INSERT INTO users(id,uid,login_id,email,display_name,status,password_hash,role_id) VALUES(?,?,?,?,?,'active',?,'role-master-admin')`).bind(id,loginId,loginId,email,displayName,hash).run();
       await env.DB.prepare('INSERT INTO audit_logs(id,actor_user_id,action,module_key,target_id,metadata_json) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),id,'MASTER_ADMIN_BOOTSTRAP','users',id,JSON.stringify({loginId})).run();
       const response=await createSession(id,request,env); return json(request,env,{ok:true,user:{id,uid:loginId,loginId,email,displayName,status:'active',role:'Master Admin'}},200,new Headers(response.headers));
     }
