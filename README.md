@@ -20,15 +20,14 @@ A responsive React/Vite dashboard starter with a Cloudflare Worker + D1 API foun
    - `npx wrangler secret put BOOTSTRAP_TOKEN`
    - Enter a long, random one-time setup token. Do not put this token in source code or share it in chat.
 4. Set `ALLOWED_ORIGIN` in Worker vars to the exact frontend origin, with no trailing slash. The browser uses credentialed requests. If the frontend and API are on different sites, modern browser third-party-cookie restrictions may block cookies; use a same-site custom domain/reverse proxy for production.
-5. Deploy the Worker and set the frontend build environment variable `VITE_API_BASE` to the Worker API origin, e.g. `https://your-api.example.com` (no trailing slash). If frontend and Worker are served from the same origin, leave it empty.
-6. Build and deploy the frontend:
-   - `npm install`
-   - `npm run build`
+5. Deploy the Worker. The frontend has a default API origin of `https://universaldashboard.hmooffice26.workers.dev`; override it with the Cloudflare Pages build variable `VITE_API_BASE` if your actual Worker URL is different (no trailing slash).
+6. Set the Worker variable `ALLOWED_ORIGIN` to the exact deployed frontend origin (for example `https://your-project.pages.dev`, no trailing slash). This is required for credentialed browser requests.
+7. Build and deploy the frontend with `npm install` then `npm run build`.
 
 ## First login / initial Master Admin
 
 - Open the deployed frontend. If the D1 `users` table is empty, the one-time Master Admin setup form appears.
-- Enter the exact `BOOTSTRAP_TOKEN`, desired User ID (minimum 4 characters), name, email, and a strong password (minimum 12 characters).
+- Enter the exact `BOOTSTRAP_TOKEN`, desired User ID (minimum 4 characters), name, email, and a strong password (minimum 12 characters). The bootstrap endpoint stores the User ID, email and display name in their matching database columns.
 - The initial account is assigned the `Master Admin` role and is signed in automatically.
 - After this one-time setup, the bootstrap endpoint refuses further setup attempts. Keep the token private; rotate/remove it after setup if you do not need it again.
 
