@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Activity, AlarmClock, ArrowDownRight, ArrowUpRight, Bell, CalendarCheck, CheckCheck, ChevronDown, ClipboardList, Clock3, Command, FileBarChart, Gauge, LayoutDashboard, ListTodo, LogOut, Menu, Network, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Users, X, Layers3, Sparkles } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 type Module = { id:string; name:string; enabled:boolean; description:string; icon:string };
 type Field = { id:string; label:string; type:string; module:string; required:boolean };
@@ -13,7 +14,7 @@ const initialModules:Module[]=[
 {id:'levels',name:'Levels',enabled:true,description:'Configure reporting levels and access tiers',icon:'levels'},
 {id:'hierarchy',name:'Hierarchy',enabled:true,description:'Build your organisation structure',icon:'hierarchy'},
 {id:'reports',name:'Reporting',enabled:true,description:'Operational, attendance and task reports',icon:'reports'}];
-const navIcon:any={overview:LayoutDashboard,attendance:CalendarCheck,tasks:ClipboardList,todo:ListTodo,users:Users,audit:ShieldCheck,levels:Layers3,hierarchy:Network,reports:FileBarChart,settings:Settings};
+const navIcon:Record<string,LucideIcon>={overview:LayoutDashboard,attendance:CalendarCheck,tasks:ClipboardList,todo:ListTodo,users:Users,audit:ShieldCheck,levels:Layers3,hierarchy:Network,reports:FileBarChart,settings:Settings};
 const seedFields:Field[]=[{id:'f1',label:'Employee ID',type:'text',module:'attendance',required:true},{id:'f2',label:'Duty Date',type:'date',module:'attendance',required:true},{id:'f3',label:'Attendance Status',type:'select',module:'attendance',required:true},{id:'f4',label:'Task Title',type:'text',module:'tasks',required:true},{id:'f5',label:'Priority',type:'select',module:'tasks',required:false}];
 function read<T>(key:string, fallback:T):T { try { const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; } catch { return fallback; } }
 export default function App(){
