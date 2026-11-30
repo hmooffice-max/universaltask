@@ -72,19 +72,40 @@ export default { async fetch(request:Request,env:Env):Promise<Response>{
       const row=await env.DB.prepare('SELECT COUNT(*) AS total FROM users').first<{total:number}>();
       return json(request,env,{ok:true,needsBootstrap:(row?.total||0)===0});
     }
-    // One-time password reset for the existing MASTER-ADMIN row. Requires the Worker secret, never a DB reset.
+    // Password reset page: open /reset-admin in the browser. The reset token is the
+    // Cloudflare Worker secret named BOOTSTRAP_TOKEN; it is never stored in the page.
+    if(url.pathname==='/reset-admin'&&request.method==='GET'){
+      const page=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>Reset Master Admin Password</title><style>
+      *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#081426;color:#f7f8fb;font:15px system-ui;padding:20px}
+      main{width:min(440px,100%);padding:30px;border:1px solid #43536a;border-radius:20px;background:#12243b}
+      h1{font-size:25px;margin:0 0 8px}p{color:#b7c6da;line-height:1.5}label{display:block;margin:18px 0 7px;font-weight:600}
+      input{width:100%;padding:14px;border-radius:10px;border:1px solid #40516a;background:#071629;color:white;font-size:15px}
+      button{width:100%;margin-top:22px;padding:14px;border:0;border-radius:10px;background:#c5a45e;color:#081426;font-weight:800;font-size:15px;cursor:pointer}
+      #msg{margin-top:16px;line-height:1.5;overflow-wrap:anywhere}.hint{font-size:13px}
+      </style><main><h1>Reset Master Admin Password</h1><p>Set a new password for the existing MASTER-ADMIN account. Existing users and records will not be deleted.</p>
+      <form id="f"><label>Cloudflare BOOTSTRAP_TOKEN</label><input id="token" type="password" autocomplete="off" required>
+      <label>New password (minimum 12 characters)</label><input id="pw" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+      <label>Confirm new password</label><input id="confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+      <button id="btn">Reset Password</button><div id="msg" role="status"></div></form><p class="hint">After a successful reset, return to the main page and sign in with User ID MASTER-ADMIN.</p></main>
+      <script>document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();const msg=document.getElementById('msg'),btn=document.getElementById('btn'),token=document.getElementById('token').value,pw=document.getElementById('pw').value,confirm=document.getElementById('confirm').value;if(pw!==confirm){msg.textContent='Passwords do not match.';return}btn.disabled=true;btn.textContent='Resetting…';msg.textContent='';try{const r=await fetch('/api/auth/reset-master-password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({bootstrapToken:token,password:pw})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Reset failed');msg.textContent='SUCCESS: Password reset. Go to the main page and sign in using MASTER-ADMIN and your new password.';msg.style.color='#8be0aa';document.getElementById('token').value='';document.getElementById('pw').value='';document.getElementById('confirm').value=''}catch(err){msg.textContent=err.message||'Reset failed. Check Worker logs.';msg.style.color='#ff9c9c'}finally{btn.disabled=false;btn.textContent='Reset Password'}});</script></html>`;
+      return new Response(page,{status:200,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});
+    }
+    // One-time password reset for the existing MASTER-ADMIN row. No database reset.
     if(url.pathname==='/api/auth/reset-master-password'&&request.method==='POST'){
       const body=await readBody<{bootstrapToken:string;password:string}>(request);
-      if(!body||!env.BOOTSTRAP_TOKEN||body.bootstrapToken!==env.BOOTSTRAP_TOKEN) return json(request,env,{error:'Invalid reset token.'},403);
+      if(!body||!env.BOOTSTRAP_TOKEN||body.bootstrapToken!==env.BOOTSTRAP_TOKEN) return json(request,env,{error:'Invalid reset token. Check that the Worker secret is named BOOTSTRAP_TOKEN.'},403);
       const password=body.password||'';
       if(password.length<12||password.length>128) return json(request,env,{error:'New password must be 12 to 128 characters.'},400);
-      const user=await env.DB.prepare("SELECT id,employee_code,name,email,status,role,password_hash,password_salt FROM users WHERE employee_code='MASTER-ADMIN' LIMIT 1").first<LegacyUser>();
+      const user=await env.DB.prepare("SELECT id,employee_code,name,email,status,role FROM users WHERE employee_code='MASTER-ADMIN' LIMIT 1").first<Omit<LegacyUser,'password_hash'|'password_salt'>>();
       if(!user) return json(request,env,{error:'MASTER-ADMIN account was not found. No data was changed.'},404);
       if(user.role!=='master_admin'||user.status!=='active') return json(request,env,{error:'The MASTER-ADMIN account is not active or does not have the expected role. No data was changed.'},409);
       const {hash,salt}=await makePasswordHash(password);
-      await env.DB.prepare("UPDATE users SET password_hash=?,password_salt=?,updated_at=? WHERE id=? AND employee_code='MASTER-ADMIN'").bind(hash,salt,new Date().toISOString(),user.id).run();
-      await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(user.id).run();
-      await env.DB.prepare('INSERT INTO audit_logs(id,actor_id,action,entity_type,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'MASTER_ADMIN_PASSWORD_RESET','auth',user.id,'Password reset using protected bootstrap token',new Date().toISOString()).run();
+      const updated=await env.DB.prepare("UPDATE users SET password_hash=?,password_salt=?,updated_at=? WHERE id=? AND employee_code='MASTER-ADMIN'").bind(hash,salt,new Date().toISOString(),user.id).run();
+      if(updated.meta.changes===0) return json(request,env,{error:'Password was not updated. No data was changed.'},500);
+      // Cleanup/audit must not turn a successful password update into a misleading 500.
+      try { await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(user.id).run(); } catch(error) { console.error('Session cleanup warning',error); }
+      try { await env.DB.prepare('INSERT INTO audit_logs(id,actor_id,action,entity_type,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'MASTER_ADMIN_PASSWORD_RESET','auth',user.id,'Password reset using protected bootstrap token',new Date().toISOString()).run(); } catch(error) { console.error('Password reset audit warning',error); }
       return json(request,env,{ok:true,message:'Master Admin password reset successfully. Sign in using MASTER-ADMIN and your new password.'});
     }
     if(url.pathname==='/api/auth/login'&&request.method==='POST'){
