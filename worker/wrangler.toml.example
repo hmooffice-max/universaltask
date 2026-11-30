@@ -7,3 +7,7 @@ binding = "DB"
 database_name = "universal-dashboard"
 database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 migrations_dir = "migrations"
+
+[vars]
+# Set this to the exact frontend origin (no trailing slash). For same-origin Worker hosting, use the Worker origin.
+ALLOWED_ORIGIN = "https://YOUR-FRONTEND-DOMAIN"
