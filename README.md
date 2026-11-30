@@ -19,8 +19,8 @@ A responsive React/Vite dashboard starter with a Cloudflare Worker + D1 API foun
 3. Set the Worker secret:
    - `npx wrangler secret put BOOTSTRAP_TOKEN`
    - Enter a long, random one-time setup token. Do not put this token in source code or share it in chat.
-4. Set `ALLOWED_ORIGIN` in Worker vars to the exact frontend origin, with no trailing slash. The browser uses credentialed requests. If the frontend and API are on different sites, modern browser third-party-cookie restrictions may block cookies; use a same-site custom domain/reverse proxy for production.
-5. Deploy the Worker. The frontend has a default API origin of `https://universaldashboard.hmooffice26.workers.dev`; override it with the Cloudflare Pages build variable `VITE_API_BASE` if your actual Worker URL is different (no trailing slash).
+4. Set Worker variable `ALLOWED_ORIGIN` to `https://universaltask.hmooffice26.workers.dev` (exact origin, no trailing slash) if this Worker URL also serves the frontend. The browser uses credentialed requests. If the frontend and API are on different sites, modern browser third-party-cookie restrictions may block cookies; use a same-site custom domain/reverse proxy for production.
+5. Deploy the Worker. The frontend has a default API origin of `https://universaltask.hmooffice26.workers.dev`; override it with the Cloudflare Pages build variable `VITE_API_BASE` if your actual Worker URL is different (no trailing slash).
 6. Set the Worker variable `ALLOWED_ORIGIN` to the exact deployed frontend origin (for example `https://your-project.pages.dev`, no trailing slash). This is required for credentialed browser requests.
 7. Build and deploy the frontend with `npm install` then `npm run build`.
 
