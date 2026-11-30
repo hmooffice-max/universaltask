@@ -1,13 +1,15 @@
-name = "universal-dashboard-api"
+name = "universaltask"
 main = "src/index.ts"
 compatibility_date = "2026-11-30"
+workers_dev = true
 
+# This is an API-only example. The root wrangler.toml is the recommended
+# combined frontend + API deployment configuration for this project.
 [[d1_databases]]
 binding = "DB"
 database_name = "universal-dashboard"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "PASTE_YOUR_EXISTING_D1_DATABASE_ID_HERE"
 migrations_dir = "migrations"
 
 [vars]
-# Set this to the exact frontend origin (no trailing slash). For same-origin Worker hosting, use the Worker origin.
-ALLOWED_ORIGIN = "https://YOUR-FRONTEND-DOMAIN"
+ALLOWED_ORIGIN = "https://universaltask.hmooffice26.workers.dev"

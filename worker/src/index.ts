@@ -2,6 +2,7 @@ export interface Env {
   DB: D1Database;
   BOOTSTRAP_TOKEN: string;
   ALLOWED_ORIGIN?: string;
+  ASSETS: Fetcher;
 }
 
 type UserRow = { id:string; uid:string; login_id:string; email:string; display_name:string; status:string; role_name:string };
@@ -61,10 +62,10 @@ export default { async fetch(request:Request,env:Env):Promise<Response>{
   const url=new URL(request.url);
   if(request.method==='OPTIONS') return new Response(null,{status:204,headers:headersFor(request,env)});
   try {
-    if(url.pathname==='/api/health') return json(request,env,{ok:true,service:'universal-dashboard-api',version:'1.1.0'});
+    if(url.pathname==='/api/health') { await env.DB.prepare('SELECT 1 AS ok').first(); return json(request,env,{ok:true,service:'universal-task-api',version:'1.1.2'}); }
     if(url.pathname==='/api/auth/status'&&request.method==='GET'){
       const row=await env.DB.prepare('SELECT COUNT(*) AS total FROM users').first<{total:number}>();
-      return json(request,env,{needsBootstrap:(row?.total||0)===0});
+      return json(request,env,{ok:true,needsBootstrap:(row?.total||0)===0});
     }
     if(url.pathname==='/api/auth/bootstrap'&&request.method==='POST'){
       const body=await readBody<{bootstrapToken:string;loginId:string;displayName:string;email:string;password:string}>(request);
@@ -73,10 +74,10 @@ export default { async fetch(request:Request,env:Env):Promise<Response>{
       if((total?.total||0)>0) return json(request,env,{error:'Initial setup is already completed.'},409);
       const loginId=body.loginId?.trim(); const displayName=body.displayName?.trim(); const email=body.email?.trim().toLowerCase(); const password=body.password||'';
       if(!loginId||loginId.length<4||!displayName||!email||!/^\S+@\S+\.\S+$/.test(email)||password.length<12) return json(request,env,{error:'Enter a User ID (at least 4 characters), name, valid email and password (at least 12 characters).'},400);
-      const id=crypto.randomUUID(); const hash=await passwordHash(password);
-      await env.DB.prepare(`INSERT INTO users(id,uid,login_id,email,display_name,status,password_hash,role_id) VALUES(?,?,?,?,?,'active',?,'role-master-admin')`).bind(id,loginId,loginId,email,displayName,hash).run();
+      const id=crypto.randomUUID(); const uid=crypto.randomUUID(); const hash=await passwordHash(password);
+      await env.DB.prepare(`INSERT INTO users(id,uid,login_id,email,display_name,status,password_hash,role_id) VALUES(?,?,?,?,?,'active',?,'role-master-admin')`).bind(id,uid,loginId,email,displayName,hash).run();
       await env.DB.prepare('INSERT INTO audit_logs(id,actor_user_id,action,module_key,target_id,metadata_json) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),id,'MASTER_ADMIN_BOOTSTRAP','users',id,JSON.stringify({loginId})).run();
-      const response=await createSession(id,request,env); return json(request,env,{ok:true,user:{id,uid:loginId,loginId,email,displayName,status:'active',role:'Master Admin'}},200,new Headers(response.headers));
+      const response=await createSession(id,request,env); return json(request,env,{ok:true,user:{id,uid,loginId,email,displayName,status:'active',role:'Master Admin'}},200,new Headers(response.headers));
     }
     if(url.pathname==='/api/auth/login'&&request.method==='POST'){
       const body=await readBody<{loginId:string;password:string}>(request); const loginId=body?.loginId?.trim()||''; const password=body?.password||'';
@@ -105,7 +106,8 @@ export default { async fetch(request:Request,env:Env):Promise<Response>{
       const user=await getUser(request,env); if(!user) return json(request,env,{error:'Authentication required.'},401);
       const {results}=await env.DB.prepare('SELECT module_key,label,enabled,sort_order,config_json FROM modules ORDER BY sort_order').all(); return json(request,env,{items:results});
     }
-    return json(request,env,{error:'Not found'},404);
+    if(url.pathname.startsWith('/api/')) return json(request,env,{error:'Not found'},404);
+    return env.ASSETS.fetch(request);
   } catch(error){
     console.error('API error',error); return json(request,env,{error:'Server error. Check Worker logs and database migrations.'},500);
   }
