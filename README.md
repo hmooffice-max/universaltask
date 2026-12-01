@@ -18,7 +18,7 @@ Do not create a second database if this one already exists. Confirm the database
 ## Setup (Windows PowerShell)
 1. Install Node.js LTS and Git.
 2. Extract this ZIP and open the `universaltask` folder in a terminal.
-3. Run `npm install --legacy-peer-deps` (matches the Cloudflare type dependency lock in this project).
+3. Run `npm install`.
 4. Run `npx wrangler login`.
 5. Confirm the D1 database exists and the ID in `wrangler.toml` is correct.
 6. Run `npm run db:remote` to apply the initial migration. This creates tables; it does not drop or reset existing data.
@@ -31,7 +31,7 @@ Do not create a second database if this one already exists. Confirm the database
 - `npm run typecheck` checks frontend TypeScript.
 - `npm run build` builds the frontend.
 
-## V.1.4 fixes
+## V.1.3 fixes
 - Fixed unauthenticated access to `/api/auth/status`; first-run setup detection now works before login.
 - Updated `@cloudflare/workers-types` to the Wrangler 4 compatible v5 type package to avoid the peer dependency conflict seen during install.
 - Build the frontend before deployment; do not reset or delete the existing D1 database.
@@ -47,7 +47,7 @@ Do not create a second database if this one already exists. Confirm the database
 - Dashboard statistics, activity feed and responsive premium navy/gold UI
 
 ## Important scope notes
-This is the V.1 foundation, not a claim that every advanced workflow in the full brief is complete. Leave/holiday/shift policies, full custom report builder/export, granular per-field permission matrix, notification delivery and calendar scheduling remain outside this incremental update and require further implementation and acceptance testing before production use. The current role editor creates roles with a basic default permission set; do not treat it as a complete authorization matrix. Review the API and run end-to-end tests before onboarding real users.
+This is the V.1 foundation, not a claim that every advanced workflow in the full brief is complete. Attendance punch validation, leave/shift policies, multi-step approval routing, unlimited hierarchy designer, custom report builder/export, granular per-action permission enforcement, notification delivery and calendar scheduling require further implementation and acceptance testing before production use. The current role editor creates roles with a basic default permission set; do not treat it as a complete authorization matrix. Review the API and run end-to-end tests before onboarding real users.
 
 ## Security and operations
 - Passwords are stored as salted PBKDF2-SHA256 hashes.
@@ -62,7 +62,28 @@ For local API testing, open two terminals after `npm install`:
 The Vite dev server proxies `/api` requests to Wrangler on port 8787.
 
 
-## V.1.4 password hashing compatibility fix
+## V.1.3 password hashing compatibility fix
 - New passwords are hashed with PBKDF2-HMAC-SHA256 at 100,000 iterations, within the Cloudflare Workers Web Crypto runtime limit reported by the deployment logs.
 - The stored hash format records the iteration count so verification uses the same count.
 - No database schema or migration changes are included in this release. Do not rerun migrations for this update.
+
+## V.1.4 — Attendance, duty schedules and department approvals
+
+- Login accepts either the employee UID or email address; the existing password hashes and session-cookie flow are retained.
+- Employee records include scheduled duty In/Out times (defaults 11:00 and 19:00) and an optional Boss/HOD approver.
+- Employees can save manual In Time first and submit Out Time later. The Worker rejects Out Time without a prior In Time.
+- The Worker requires an early-departure reason whenever Out Time is earlier than that employee's scheduled Duty Out.
+- Break duration is recorded in minutes; a reason is required above 90 minutes.
+- Boss/HOD reviewers can see and review attendance for employees assigned to their departments or directly reporting to them. Master Admin/Admin can review all.
+- Rejection requires a note. Employees can correct and resubmit rejected attendance.
+- Multiple department assignments are stored in `user_departments`; department and attendance tables are added by migration `0002_attendance_departments.sql`.
+
+### V.1.4 deployment
+
+1. Keep the existing `universaltask-db` database and its data. Do not delete or reset it.
+2. Replace the changed source files from the V1.4 update ZIP at the paths shown in its included `CHANGED_FILES.txt`.
+3. From the project root, run `npm install`.
+4. Run `npm run db:remote` to apply only pending migrations. D1 migration tracking skips the already-applied `0001_initial.sql` and applies `0002_attendance_departments.sql`.
+5. Run `npm run typecheck` and `npm run deploy`.
+
+The build could not be completed in the preparation environment because dependency installation timed out; source syntax checks and the migration SQL were checked independently. Run the full typecheck/build locally before deploying.
