@@ -1,4 +1,4 @@
-# Universal Task Dashboard — V.1
+# Universal Task Dashboard — V.1.2
 
 A fresh standalone project. No legacy dashboard source is included.
 
@@ -30,6 +30,11 @@ Do not create a second database if this one already exists. Confirm the database
 - For API-backed local development, use Wrangler with a local D1 database and configure a Vite `/api` proxy to the local Worker if desired. Production uses a same-origin Worker API.
 - `npm run typecheck` checks frontend TypeScript.
 - `npm run build` builds the frontend.
+
+## V.1.2 fixes
+- Fixed unauthenticated access to `/api/auth/status`; first-run setup detection now works before login.
+- Updated `@cloudflare/workers-types` to the Wrangler 4 compatible v5 type package to avoid the peer dependency conflict seen during install.
+- Build the frontend before deployment; do not reset or delete the existing D1 database.
 
 ## Included in V.1
 - First-run Master Admin setup and sign-in/out
