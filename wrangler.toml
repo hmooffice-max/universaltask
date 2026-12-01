@@ -1,0 +1,15 @@
+name = "universaltask"
+main = "worker/src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "universaltask-db"
+database_id = "2ad8b28a-8cbf-45ca-b75b-6d997c1c180c"
+migrations_dir = "worker/migrations"
