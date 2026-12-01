@@ -33,3 +33,12 @@ Push to `main` to run `npm ci` and `npm run deploy`. The workflow deploys the Wo
 
 ## Deployment caution
 The source package has not been successfully build-verified in this preparation environment. Run the GitHub Actions workflow and review its logs before treating the deployment as production-ready. Keep the existing production Worker active until the new deployment succeeds and login is verified.
+
+
+## V2.2 updates
+- User role is shown before UID in the create/edit form.
+- Employee duty start/end times are configurable per user (defaults 11:00–19:00).
+- Users can be assigned to multiple active departments.
+- Feature Customisation includes department create/edit/delete management.
+- Custom roles can be renamed and deleted; system roles are protected and in-use roles cannot be deleted.
+- Additive D1 migration `0002_departments_duty_roles.sql` preserves existing rows.

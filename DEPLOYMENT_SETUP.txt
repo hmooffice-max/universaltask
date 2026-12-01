@@ -10,3 +10,10 @@ GITHUB AUTOMATIC DEPLOYMENT SETUP
 
 Do not delete the D1 database. Do not change the database_id in wrangler.toml.
 The workflow does not apply D1 migrations.
+
+V2.2 NOTES
+- Adds migration 0002_departments_duty_roles.sql. It adds duty_start/duty_end columns and department mapping tables without deleting existing data.
+- GitHub Actions now runs the build first, then applies pending D1 migrations, then deploys the Worker.
+- Add GitHub repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID before pushing to main.
+- Department deletion is blocked while users are assigned. Custom role deletion is blocked while users are assigned. System roles cannot be edited or deleted.
+- User UID remains immutable on edit; existing login passwords are not changed by this migration.
