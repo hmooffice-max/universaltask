@@ -24,3 +24,5 @@
 .status-badge.rejected{background:#fff0ef;color:#bf4942}
 .status-badge.approved{background:#eaf8f0;color:#258354}
 @media(max-width:760px){.workflow-grid{grid-template-columns:1fr}.workflow-users{grid-template-columns:1fr}.attendance-form,.out-time-box{grid-template-columns:1fr}.out-time-box>b,.out-time-box>p,.out-time-box .reason-required{grid-column:auto}}
+
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field-hint{margin:-4px 0 10px;color:#8791a2;font-size:11px;line-height:1.5}.reason-required textarea{min-height:76px;resize:vertical}@media(max-width:600px){.form-grid{grid-template-columns:1fr}}
