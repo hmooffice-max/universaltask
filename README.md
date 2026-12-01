@@ -1,4 +1,4 @@
-# Universal Task Dashboard — V.1.3
+# Universal Task Dashboard — V.1.4
 
 A fresh standalone project. No legacy dashboard source is included.
 
@@ -18,7 +18,7 @@ Do not create a second database if this one already exists. Confirm the database
 ## Setup (Windows PowerShell)
 1. Install Node.js LTS and Git.
 2. Extract this ZIP and open the `universaltask` folder in a terminal.
-3. Run `npm install`.
+3. Run `npm install --legacy-peer-deps` (matches the Cloudflare type dependency lock in this project).
 4. Run `npx wrangler login`.
 5. Confirm the D1 database exists and the ID in `wrangler.toml` is correct.
 6. Run `npm run db:remote` to apply the initial migration. This creates tables; it does not drop or reset existing data.
@@ -31,7 +31,7 @@ Do not create a second database if this one already exists. Confirm the database
 - `npm run typecheck` checks frontend TypeScript.
 - `npm run build` builds the frontend.
 
-## V.1.3 fixes
+## V.1.4 fixes
 - Fixed unauthenticated access to `/api/auth/status`; first-run setup detection now works before login.
 - Updated `@cloudflare/workers-types` to the Wrangler 4 compatible v5 type package to avoid the peer dependency conflict seen during install.
 - Build the frontend before deployment; do not reset or delete the existing D1 database.
@@ -47,7 +47,7 @@ Do not create a second database if this one already exists. Confirm the database
 - Dashboard statistics, activity feed and responsive premium navy/gold UI
 
 ## Important scope notes
-This is the V.1 foundation, not a claim that every advanced workflow in the full brief is complete. Attendance punch validation, leave/shift policies, multi-step approval routing, unlimited hierarchy designer, custom report builder/export, granular per-action permission enforcement, notification delivery and calendar scheduling require further implementation and acceptance testing before production use. The current role editor creates roles with a basic default permission set; do not treat it as a complete authorization matrix. Review the API and run end-to-end tests before onboarding real users.
+This is the V.1 foundation, not a claim that every advanced workflow in the full brief is complete. Leave/holiday/shift policies, full custom report builder/export, granular per-field permission matrix, notification delivery and calendar scheduling remain outside this incremental update and require further implementation and acceptance testing before production use. The current role editor creates roles with a basic default permission set; do not treat it as a complete authorization matrix. Review the API and run end-to-end tests before onboarding real users.
 
 ## Security and operations
 - Passwords are stored as salted PBKDF2-SHA256 hashes.
@@ -62,7 +62,7 @@ For local API testing, open two terminals after `npm install`:
 The Vite dev server proxies `/api` requests to Wrangler on port 8787.
 
 
-## V.1.3 password hashing compatibility fix
+## V.1.4 password hashing compatibility fix
 - New passwords are hashed with PBKDF2-HMAC-SHA256 at 100,000 iterations, within the Cloudflare Workers Web Crypto runtime limit reported by the deployment logs.
 - The stored hash format records the iteration count so verification uses the same count.
 - No database schema or migration changes are included in this release. Do not rerun migrations for this update.
