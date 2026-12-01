@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { pbkdf2Sync, timingSafeEqual } from 'node:crypto';
 
 type Env = { DB: D1Database; ASSETS: Fetcher };
 type Vars = { user: {id:string;uid:string;name:string;email:string;role_id:string|null;role:string;permissions:string[]} };
@@ -9,7 +10,21 @@ app.use('*', cors({origin:(origin)=>origin || '*',credentials:true,allowMethods:
 const json=(c:any,data:any,status=200)=>c.json(data,status);
 const id=()=>crypto.randomUUID();
 const hash=async (password:string)=>{const salt=crypto.getRandomValues(new Uint8Array(16));const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},key,256);const hex=(a:Uint8Array)=>[...a].map(x=>x.toString(16).padStart(2,'0')).join('');return `pbkdf2$100000$${hex(salt)}$${hex(new Uint8Array(bits))}`;};
-const verify=async(password:string,stored:string)=>{const [scheme,rounds,saltHex,hashHex]=stored.split('$');if(scheme!=='pbkdf2')return false;const fromHex=(h:string)=>new Uint8Array(h.match(/.{2}/g)?.map(x=>parseInt(x,16))||[]);const salt=fromHex(saltHex);const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:Number(rounds),hash:'SHA-256'},key,256);const actual=new Uint8Array(bits),expected=fromHex(hashHex);return actual.length===expected.length&&actual.every((v,i)=>v===expected[i]);};
+// Verify both the original 100,000-round hashes and existing higher-round hashes.
+ // WebCrypto on Workers rejects PBKDF2 iteration counts above 100,000. The
+ // Node.js crypto implementation supports the existing 210,000-round hashes.
+const verify=async(password:string,stored:string)=>{
+  const [scheme,roundsText,saltHex,hashHex]=String(stored||'').split('$');
+  const rounds=Number(roundsText);
+  if(scheme!=='pbkdf2'||!Number.isSafeInteger(rounds)||rounds<1||rounds>1000000||!saltHex||!hashHex)return false;
+  try{
+    const salt=Buffer.from(saltHex,'hex');
+    const expected=Buffer.from(hashHex,'hex');
+    if(salt.length!==16||expected.length!==32)return false;
+    const actual=pbkdf2Sync(password,salt,rounds,expected.length,'sha256');
+    return timingSafeEqual(actual,expected);
+  }catch{return false;}
+};
 const audit=async (db:D1Database,userId:string|null,action:string,entity:string,entityId:string|null,details:unknown,ip:string|null)=>db.prepare('INSERT INTO audit_logs(id,user_id,action,entity,entity_id,details,ip) VALUES(?,?,?,?,?,?,?)').bind(id(),userId,action,entity,entityId,JSON.stringify(details??{}),ip).run();
 app.use('/api/*',async(c,next)=>{if(['/api/auth/status','/api/auth/setup','/api/auth/login','/api/health'].includes(c.req.path))return next();const token=getCookie(c,'ut_session');if(!token)return json(c,{error:'Authentication required'},401);const row=await c.env.DB.prepare(`SELECT u.id,u.uid,u.name,u.email,u.role_id,u.shift_start,u.shift_end,r.name AS role,r.permissions,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN roles r ON r.id=u.role_id WHERE s.id=?`).bind(token).first<any>();if(!row||new Date(row.expires_at)<new Date()){deleteCookie(c,'ut_session',{path:'/'});return json(c,{error:'Session expired'},401);}c.set('user',{...row,permissions:JSON.parse(row.permissions||'[]')});const adminOnly=['/api/users','/api/roles','/api/audit','/api/modules','/api/custom-fields','/api/settings','/api/dashboard'];if(adminOnly.some(p=>c.req.path===p||c.req.path.startsWith(p+'/'))&&!['Master Admin','Admin'].includes(row.role))return json(c,{error:'Administrator access required'},403);await next();});
 app.get('/api/health',c=>json(c,{ok:true,app:'universaltask',version:'1.0.0'}));
