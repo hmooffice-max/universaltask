@@ -33,3 +33,12 @@ Push to `main` to run `npm ci` and `npm run deploy`. The workflow deploys the Wo
 
 ## Deployment caution
 The source package has not been successfully build-verified in this preparation environment. Run the GitHub Actions workflow and review its logs before treating the deployment as production-ready. Keep the existing production Worker active until the new deployment succeeds and login is verified.
+
+
+## User setup updates
+- User creation form now places Role above UID.
+- Each user can be assigned multiple departments.
+- Each user has configurable Duty In and Duty Out times (default 11:00–19:00).
+- Departments can be created from Feature Customisation.
+- New additive D1 migration: `0003_workspace_departments_duty.sql`.
+- GitHub Actions applies pending D1 migrations before deploying. It does not reset or delete the database.
