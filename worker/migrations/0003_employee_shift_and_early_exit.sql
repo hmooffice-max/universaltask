@@ -1,0 +1,3 @@
+ALTER TABLE users ADD COLUMN shift_start TEXT NOT NULL DEFAULT '11:00';
+ALTER TABLE users ADD COLUMN shift_end TEXT NOT NULL DEFAULT '19:00';
+ALTER TABLE attendance_entries ADD COLUMN early_departure_reason TEXT NOT NULL DEFAULT '';
