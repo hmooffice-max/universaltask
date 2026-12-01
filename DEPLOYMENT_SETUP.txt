@@ -11,17 +11,8 @@ GITHUB AUTOMATIC DEPLOYMENT SETUP
 Do not delete the D1 database. Do not change the database_id in wrangler.toml.
 The workflow does not apply D1 migrations.
 
-V2.2 NOTES
-- Adds migration 0002_departments_duty_roles.sql. It adds duty_start/duty_end columns and department mapping tables without deleting existing data.
-- GitHub Actions now runs the build first, then applies pending D1 migrations, then deploys the Worker.
-- Add GitHub repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID before pushing to main.
-- Department deletion is blocked while users are assigned. Custom role deletion is blocked while users are assigned. System roles cannot be edited or deleted.
-- User UID remains immutable on edit; existing login passwords are not changed by this migration.
 
-
-V2.2.2 ERROR RESPONSE FIX
-- Frontend now reports HTTP status and a short server response hint instead of only “Unexpected server response”.
-- User Management loads Users, Roles and Departments independently, so one failed endpoint does not hide successful role results.
-- Worker returns JSON for uncaught API errors and unknown /api routes.
-- /api/health now checks D1 connectivity and the roles table.
-- GitHub Actions applies pending D1 migrations before deployment. Do not manually delete or reset the D1 database.
+V2.0 USER DUTY TIME + DEPARTMENT ASSIGNMENT MIGRATION
+Before deploying this updated version, apply the additive migration once from the project root:
+  npx wrangler d1 migrations apply universaltask-db --remote
+This applies worker/migrations/0002_user_departments_duty.sql. It adds department mapping and duty-time columns; it does not drop or reset existing tables or user records. Confirm the D1 database name and ID in wrangler.toml before running.
