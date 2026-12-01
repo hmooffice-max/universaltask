@@ -1,4 +1,4 @@
-# Universal Task Dashboard — V.1.2
+# Universal Task Dashboard — V.1.3
 
 A fresh standalone project. No legacy dashboard source is included.
 
@@ -31,7 +31,7 @@ Do not create a second database if this one already exists. Confirm the database
 - `npm run typecheck` checks frontend TypeScript.
 - `npm run build` builds the frontend.
 
-## V.1.2 fixes
+## V.1.3 fixes
 - Fixed unauthenticated access to `/api/auth/status`; first-run setup detection now works before login.
 - Updated `@cloudflare/workers-types` to the Wrangler 4 compatible v5 type package to avoid the peer dependency conflict seen during install.
 - Build the frontend before deployment; do not reset or delete the existing D1 database.
@@ -60,3 +60,9 @@ For local API testing, open two terminals after `npm install`:
 - Terminal 1: `npm run dev:api`
 - Terminal 2: `npm run dev`
 The Vite dev server proxies `/api` requests to Wrangler on port 8787.
+
+
+## V.1.3 password hashing compatibility fix
+- New passwords are hashed with PBKDF2-HMAC-SHA256 at 100,000 iterations, within the Cloudflare Workers Web Crypto runtime limit reported by the deployment logs.
+- The stored hash format records the iteration count so verification uses the same count.
+- No database schema or migration changes are included in this release. Do not rerun migrations for this update.
