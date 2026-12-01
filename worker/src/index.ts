@@ -10,27 +10,48 @@ app.use('*', cors({origin:(origin)=>origin || '*',credentials:true,allowMethods:
 const json=(c:any,data:any,status=200)=>c.json(data,status);
 const id=()=>crypto.randomUUID();
 const hash=async (password:string)=>{const salt=crypto.getRandomValues(new Uint8Array(16));const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},key,256);const hex=(a:Uint8Array)=>[...a].map(x=>x.toString(16).padStart(2,'0')).join('');return `pbkdf2$100000$${hex(salt)}$${hex(new Uint8Array(bits))}`;};
-// Verify both the original 100,000-round hashes and existing higher-round hashes.
- // WebCrypto on Workers rejects PBKDF2 iteration counts above 100,000. The
- // Node.js crypto implementation supports the existing 210,000-round hashes.
 const verify=async(password:string,stored:string)=>{
-  const [scheme,roundsText,saltHex,hashHex]=String(stored||'').split('$');
+  const parts=String(stored||'').split('$');
+  const [scheme,roundsText,saltHex,hashHex]=parts;
   const rounds=Number(roundsText);
   if(scheme!=='pbkdf2'||!Number.isSafeInteger(rounds)||rounds<1||rounds>1000000||!saltHex||!hashHex)return false;
+  if(!/^[0-9a-f]+$/i.test(saltHex)||!/^[0-9a-f]+$/i.test(hashHex)||saltHex.length%2||hashHex.length%2)return false;
   try{
     const salt=Buffer.from(saltHex,'hex');
     const expected=Buffer.from(hashHex,'hex');
     if(salt.length!==16||expected.length!==32)return false;
+    // Use Node.js crypto: Workers WebCrypto rejects PBKDF2 rounds > 100,000.
     const actual=pbkdf2Sync(password,salt,rounds,expected.length,'sha256');
     return timingSafeEqual(actual,expected);
-  }catch{return false;}
+  }catch(error){
+    console.error('Password verification failed:',error);
+    throw error;
+  }
 };
 const audit=async (db:D1Database,userId:string|null,action:string,entity:string,entityId:string|null,details:unknown,ip:string|null)=>db.prepare('INSERT INTO audit_logs(id,user_id,action,entity,entity_id,details,ip) VALUES(?,?,?,?,?,?,?)').bind(id(),userId,action,entity,entityId,JSON.stringify(details??{}),ip).run();
 app.use('/api/*',async(c,next)=>{if(['/api/auth/status','/api/auth/setup','/api/auth/login','/api/health'].includes(c.req.path))return next();const token=getCookie(c,'ut_session');if(!token)return json(c,{error:'Authentication required'},401);const row=await c.env.DB.prepare(`SELECT u.id,u.uid,u.name,u.email,u.role_id,u.shift_start,u.shift_end,r.name AS role,r.permissions,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN roles r ON r.id=u.role_id WHERE s.id=?`).bind(token).first<any>();if(!row||new Date(row.expires_at)<new Date()){deleteCookie(c,'ut_session',{path:'/'});return json(c,{error:'Session expired'},401);}c.set('user',{...row,permissions:JSON.parse(row.permissions||'[]')});const adminOnly=['/api/users','/api/roles','/api/audit','/api/modules','/api/custom-fields','/api/settings','/api/dashboard'];if(adminOnly.some(p=>c.req.path===p||c.req.path.startsWith(p+'/'))&&!['Master Admin','Admin'].includes(row.role))return json(c,{error:'Administrator access required'},403);await next();});
-app.get('/api/health',c=>json(c,{ok:true,app:'universaltask',version:'1.0.0'}));
+app.get('/api/health',c=>json(c,{ok:true,app:'universaltask',version:'1.5.4',login:'uid-pbkdf2-node-crypto'}));
 app.get('/api/auth/status',async c=>{const x=await c.env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<any>();return json(c,{setupRequired:!x?.n});});
 app.post('/api/auth/setup',async c=>{const count=await c.env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<any>();if(count?.n)return json(c,{error:'Initial setup has already been completed'},403);const b=await c.req.json<any>();if(!b.name||!b.email||!b.password||String(b.password).length<12)return json(c,{error:'Name, email and password (minimum 12 characters) are required'},400);const uid=String(b.uid||'MASTER-001').trim();const userId=id();await c.env.DB.prepare('INSERT INTO users(id,uid,name,email,password_hash,role_id) VALUES(?,?,?,?,?,?)').bind(userId,uid,b.name.trim(),b.email.toLowerCase().trim(),await hash(b.password),'role-master').run();await c.env.DB.prepare("UPDATE settings SET value='true' WHERE key='setup_complete'").run();const session=id();await c.env.DB.prepare('INSERT INTO sessions(id,user_id,expires_at) VALUES(?,?,?)').bind(session,userId,new Date(Date.now()+7*86400000).toISOString()).run();setCookie(c,'ut_session',session,{httpOnly:true,secure:new URL(c.req.url).protocol==='https:',sameSite:'Lax',path:'/',maxAge:604800});await audit(c.env.DB,userId,'INITIAL_SETUP','user',userId,{uid},c.req.header('CF-Connecting-IP')||null);return json(c,{ok:true});});
-app.post('/api/auth/login',async c=>{const b=await c.req.json<any>();const row=await c.env.DB.prepare("SELECT * FROM users WHERE uid=? AND status='active'").bind(String(b.uid||'').trim()).first<any>();if(!row||!await verify(String(b.password||''),row.password_hash))return json(c,{error:'Invalid UID or password'},401);const sid=id();await c.env.DB.prepare('INSERT INTO sessions(id,user_id,expires_at) VALUES(?,?,?)').bind(sid,row.id,new Date(Date.now()+7*86400000).toISOString()).run();setCookie(c,'ut_session',sid,{httpOnly:true,secure:new URL(c.req.url).protocol==='https:',sameSite:'Lax',path:'/',maxAge:604800});await audit(c.env.DB,row.id,'LOGIN','session',sid,{},c.req.header('CF-Connecting-IP')||null);return json(c,{ok:true});});
+app.post('/api/auth/login',async c=>{
+  try{
+    const b=await c.req.json<any>();
+    const uid=String(b.uid??b.userId??b.user_id??'').trim();
+    const password=String(b.password??'');
+    if(!uid||!password)return json(c,{error:'UID and password are required'},400);
+    const row=await c.env.DB.prepare("SELECT * FROM users WHERE upper(trim(uid))=upper(?) AND status='active'").bind(uid).first<any>();
+    if(!row)return json(c,{error:'Invalid UID or password'},401);
+    if(!await verify(password,row.password_hash))return json(c,{error:'Invalid UID or password'},401);
+    const sid=id();
+    await c.env.DB.prepare('INSERT INTO sessions(id,user_id,expires_at) VALUES(?,?,?)').bind(sid,row.id,new Date(Date.now()+7*86400000).toISOString()).run();
+    setCookie(c,'ut_session',sid,{httpOnly:true,secure:new URL(c.req.url).protocol==='https:',sameSite:'Lax',path:'/',maxAge:604800});
+    await audit(c.env.DB,row.id,'LOGIN','session',sid,{},c.req.header('CF-Connecting-IP')||null);
+    return json(c,{ok:true});
+  }catch(error){
+    console.error('AUTH_LOGIN_ERROR',error);
+    return json(c,{error:'Login service error. Check Worker Observability for AUTH_LOGIN_ERROR.'},500);
+  }
+});
 app.post('/api/auth/logout',async c=>{const token=getCookie(c,'ut_session');if(token){await c.env.DB.prepare('DELETE FROM sessions WHERE id=?').bind(token).run();await audit(c.env.DB,c.get('user').id,'LOGOUT','session',token,{},c.req.header('CF-Connecting-IP')||null);}deleteCookie(c,'ut_session',{path:'/'});return json(c,{ok:true});});
 app.get('/api/auth/me',c=>json(c,{user:c.get('user')}));
 app.get('/api/dashboard',async c=>{const [users,active,tasks,pending,attendance,todo]=await Promise.all(['SELECT COUNT(*) n FROM users','SELECT COUNT(*) n FROM users WHERE status=\'active\'','SELECT COUNT(*) n FROM records WHERE module=\'tasks\'','SELECT COUNT(*) n FROM records WHERE status=\'pending\'','SELECT COUNT(*) n FROM records WHERE module=\'attendance\' AND date(created_at)=date(\'now\')','SELECT COUNT(*) n FROM records WHERE module=\'todo\''].map(q=>c.env.DB.prepare(q).first<any>()));const recent=await c.env.DB.prepare('SELECT a.*,u.name FROM audit_logs a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.created_at DESC LIMIT 8').all();return json(c,{stats:{users:users?.n||0,active:active?.n||0,tasks:tasks?.n||0,pending:pending?.n||0,attendance:attendance?.n||0,todo:todo?.n||0},recent:recent.results});});
