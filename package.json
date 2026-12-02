@@ -7,7 +7,9 @@
     "deploy": "npm run typecheck && wrangler deploy",
     "db:apply": "wrangler d1 migrations apply universaltask-db --remote",
     "dev": "wrangler dev",
-    "typecheck": "node --check worker/index.js && node --check public/app.js"
+    "typecheck": "node --check worker/index.js && node --check public/app.js",
+    "build": "npm run typecheck",
+    "test": "npm run typecheck"
   },
   "devDependencies": {
     "wrangler": "^4.50.0"
