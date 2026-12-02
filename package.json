@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "deploy": "npm run typecheck && wrangler deploy",
+    "deploy": "npm run build && wrangler deploy",
     "db:apply": "wrangler d1 migrations apply universaltask-db --remote",
     "dev": "wrangler dev",
     "typecheck": "node --check worker/index.js && node --check public/app.js",
